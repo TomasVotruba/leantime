@@ -1,30 +1,39 @@
 name: Acceptance Tests (Selenium)
-
-on:
-  workflow_dispatch:
-  push:
-    branches: [ "master", "*.*-dev" ]
-  pull_request:
-    branches: [ "master", "*.*-dev" ]
-
 jobs:
   acceptance:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.4'
-          extensions: redis, gd, ldap, mbstring, pdo_mysql, zip, bcmath, exif, pcntl
-
-      - name: Run Acceptance Tests
-        run: make acceptance-test-ci
-
-      - name: Store screenshots
-        uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: acceptance-test
-          path: tests/_output
+    - uses: actions/checkout@v4
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.4'
+        extensions: redis, gd, ldap, mbstring, pdo_mysql, zip, bcmath, exif, pcntl
+        coverage: ${{ matrix.cov == 'none' && 'none' || '' }}
+    - name: Show Xdebug
+      run: lscpu | grep 'Model name'; php -v; php -i | grep '^xdebug.mode' || true
+    - name: Container Xdebug off
+      if: matrix.cov == 'none'
+      run: sed -i 's/^xdebug.mode=.*/xdebug.mode=off/' .dev/xdebug.ini; cat .dev/xdebug.ini
+    - name: Run Acceptance Tests
+      run: make acceptance-test-ci
+    - name: Store screenshots
+      uses: actions/upload-artifact@v4
+      if: failure()
+      with:
+        name: acceptance-test-${{ matrix.cov }}-${{ matrix.repeat }}
+        path: tests/_output
+    strategy:
+      matrix:
+        cov:
+        - default
+        - none
+        repeat:
+        - 1
+        - 2
+      fail-fast: false
+    name: acceptance ${{ matrix.cov }} ${{ matrix.repeat }}
+'on':
+  push:
+    branches:
+    - xdebug-trial
